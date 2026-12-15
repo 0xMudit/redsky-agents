@@ -2,12 +2,11 @@
 
 <img src="docs/assets/logo.png" alt="Red Sky" width="128" />
 
-<h1>Red Sky</h1>
+<h1>Red Sky · Desktop AI agents</h1>
 
-**Grok Bot–style AI teammates that run entirely on your machine.**
+**Run scheduled OpenCode agents from an Electron desktop app. Each agent has its own workspace, session and memory.**
 
-Spin up a bot for Sales Outbound, Talent Scout, Paid Media, Bug Reproduction, or Chief of Staff.
-Each one gets its own session, workspace, memory, and schedule — and checks back when it needs a human.
+[Scheduler](electron/scheduler.ts) · [Scheduler tests](test/scheduler.test.ts) · [Architecture](docs/ARCHITECTURE.md)
 
 <p>
 <a href="https://github.com/0xMudit/redsky-agents/actions/workflows/ci.yml"><img src="https://github.com/0xMudit/redsky-agents/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
