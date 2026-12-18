@@ -394,7 +394,8 @@ export default function App(): React.JSX.Element {
   const scrollToEnd = useCallback((smooth = false) => {
     const el = threadRef.current
     if (!el || !stickRef.current) return
-    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+    const animate = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollTo({ top: el.scrollHeight, behavior: animate ? 'smooth' : 'auto' })
   }, [])
 
   useEffect(() => {
