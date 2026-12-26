@@ -1332,6 +1332,7 @@ export default function App(): React.JSX.Element {
                           type="button"
                           onClick={() => removeAttachment(a.path)}
                           title="Remove attachment"
+                          aria-label={`Remove attachment: ${a.name}`}
                           className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-[var(--bg-hover)] pressable"
                           style={{ color: 'var(--text-tertiary)' }}
                         >
@@ -1348,6 +1349,7 @@ export default function App(): React.JSX.Element {
                     className="w-8 h-8 shrink-0 rounded-full pressable"
                     style={{ background: 'var(--fill-secondary)', color: 'var(--text-secondary)' }}
                     title="Attach files or images"
+                    aria-label="Attach files or images"
                     onClick={pickFiles}
                   >
                     <PlusIcon size={15} />
@@ -1380,6 +1382,7 @@ export default function App(): React.JSX.Element {
                       className="w-8 h-8 shrink-0 rounded-full pressable"
                       style={{ background: 'var(--fill-secondary)', color: 'var(--text-warning)' }}
                       title="Stop"
+                      aria-label="Stop"
                     >
                       <StopIcon />
                     </Button>
@@ -1391,6 +1394,7 @@ export default function App(): React.JSX.Element {
                       className="w-8 h-8 shrink-0 rounded-full pressable"
                       style={{ background: 'var(--fill-emphasis)', color: 'var(--accent-ink)' }}
                       title="Send"
+                      aria-label="Send"
                     >
                       <SendIcon />
                     </Button>
