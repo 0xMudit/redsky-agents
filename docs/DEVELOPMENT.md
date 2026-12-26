@@ -190,12 +190,12 @@ it('fires a routine when its interval elapses', async (t) => {
 | `test/policy.test.ts` | Every Auto Review pattern group × every mode, plus word-boundary, case, and empty-input behavior. |
 | `test/remind.test.ts` | Reminder parsing — clock times, am/pm edges, intervals, the cancel phrases — and the label copy. |
 | `test/scheduler.test.ts` | Schedule parsing (including the invalid inputs), routine CRUD, reminder dedupe, disk rehydration, firing, and `stop()`. |
+| `test/memory.test.ts` | Note extraction, repeat harvests, manual updates, duplicate cleanup on load, and keyword recall. |
 
 ### What still needs tests
 
 | Module | Why it is worth testing |
 | --- | --- |
-| `electron/memory.ts` | `extractMemoryLines()` and the keyword scoring behind recall. |
 | `electron/collab.ts` | Mention parsing with overlapping names and regex-escaping hazards. |
 | `electron/tools.ts` | The destructive-command filter and the workspace path guard. |
 | `electron/workspace.ts` | `diffSnaps()` (which compares size and mtime, not content) and `snapshotWorkspace()` limits. |

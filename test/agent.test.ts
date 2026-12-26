@@ -170,6 +170,24 @@ describe('agent — streaming and session.idle', () => {
     assert.match(reply.text, /Hello world!/)
   })
 
+  it('mentions a fact only once in the next system prompt after repeated runs', async () => {
+    const bot = await agent.createBot({ name: 'Learner' })
+    const fact = 'staging builds run on Tuesdays'
+    for (let i = 0; i < 2; i++) {
+      await agent.send(bot.id, { text: 'remember the schedule' })
+      serverEvents.emit('event', {
+        type: 'message.part.delta',
+        properties: { sessionID: bot.sessionId, partID: `schedule_${i}`, delta: `Noted for next time: ${fact}` },
+      })
+      serverEvents.emit('event', { type: 'session.idle', properties: { sessionID: bot.sessionId } })
+      await waitForBot(agent, (b) => b.id === bot.id && b.status === 'idle')
+    }
+
+    await agent.send(bot.id, { text: 'when is the next build?' })
+    const system = String(srv.prompts.at(-1)?.body.system ?? '')
+    assert.equal(system.split('\n').filter((line) => line.includes(fact)).length, 1)
+  })
+
   it('ignores the echoed user prompt when the server replays its own parts', async () => {
     const bot = await agent.createBot({ name: 'Echo' })
     const prompt = 'Hello, tell me top 5 programming language'
