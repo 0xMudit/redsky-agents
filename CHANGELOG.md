@@ -94,6 +94,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Repeated notes from one agent no longer fill the recall list. Existing exact copies are consolidated on
+  load, and saving a manual key again updates its value in the same agent or shared scope.
 - Activity feed no longer leaks raw protocol events: `step-start`/`step-finish` parts are dropped, tool
   details render as readable text instead of `[object Object]`, and repeated identical events collapse.
   While a run is in flight the thread shows the animated working window and the feed shows a single spinner

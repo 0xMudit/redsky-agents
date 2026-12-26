@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
 import { createMemoryStore, extractMemoryLines } from '../electron/memory'
-import { cleanupTempHomes, useTempHome } from './helpers'
+import type { MemoryRow } from '../electron/memory'
+import { cleanupTempHomes, readJsonFile, useTempHome } from './helpers'
 
 after(cleanupTempHomes)
 
@@ -68,6 +71,21 @@ describe('MemoryStore — add and list', () => {
     assert.equal(row.botId, 'bot1')
   })
 
+  it('updates a manual key in its own scope and keeps the original identity after restart', (t) => {
+    const store = makeStore()
+    let now = 10
+    t.mock.method(Date, 'now', () => now)
+    const original = store.add('style', 'light', 'bot1')
+    store.add('style', 'shared')
+    store.add('style', 'another agent', 'bot2')
+    now = 20
+    const edit = store.add('style', 'dark', 'bot1')
+    assert.equal(edit.id, original.id)
+    assert.equal(edit.createdAt, 10)
+    assert.equal(edit.updatedAt, 20)
+    assert.deepEqual(createMemoryStore().list().map((row) => row.value), ['dark', 'another agent', 'shared'])
+  })
+
   it('list returns all rows sorted by updatedAt descending', () => {
     const store = makeStore()
     store.add('a', '1')
@@ -129,6 +147,52 @@ describe('MemoryStore — harvestFromText', () => {
     const added = store.harvestFromText('Noted for next time: always format with prettier', 'bot1')
     assert.equal(added.length, 1)
     assert.equal(store.list('bot1').length, 1)
+  })
+
+  it('does not re-publish a repeated fact or crowd distinct facts out of the eight-row prompt', () => {
+    const store = makeStore()
+    const note = 'Noted for next time: prefer dark mode'
+    const [first] = store.harvestFromText(note, 'bot1')
+    for (let i = 0; i < 7; i++) store.add(`key${i}`, `fact ${i}`, 'bot1')
+    const reopened = createMemoryStore()
+    const before = reopened.search('', 8, 'bot1')
+    assert.deepEqual(reopened.harvestFromText(`${note}  `, 'bot1'), [])
+    assert.deepEqual(reopened.search('', 8, 'bot1'), before)
+    assert.equal(reopened.list('bot1').length, 8)
+    assert.equal(reopened.list('bot1').at(-1)?.id, first.id)
+    assert.equal(reopened.harvestFromText(note, 'bot2').length, 1)
+  })
+
+  it('keeps distinct long facts whose generated keys share the first 48 characters', () => {
+    const store = makeStore()
+    const prefix = 'Noted for next time: The documentation build on the staging server requires '
+    const text = [`${prefix}Node 22`, `${prefix}Python 3`].join('\n')
+    const notes = store.harvestFromText(text, 'bot1')
+    assert.equal(notes[0].key, notes[1].key)
+    assert.deepEqual(store.harvestFromText(text, 'bot1'), [])
+    assert.equal(store.list().length, 2)
+  })
+
+  it('collapses exact duplicates on load, keeping the newest row within each bot and source task', () => {
+    const file = join(useTempHome(), 'memory.json')
+    const fact = { key: 'style', value: 'dark', botId: 'bot1', createdAt: 1, updatedAt: 5 }
+    const newest = { ...fact, id: 'newest', updatedAt: 10 }
+    const other = { ...fact, id: 'other', botId: 'bot2' }
+    const task = { ...fact, id: 'task', sourceTaskId: 'task1' }
+    const distinct = { ...fact, id: 'distinct', value: 'different' }
+    writeFileSync(file, JSON.stringify([{ ...newest, id: 'tie' }, newest, { ...fact, id: 'old' }, other, task, distinct]))
+    const store = createMemoryStore()
+    assert.deepEqual(store.list(), [newest, distinct, task, other])
+    assert.deepEqual(readJsonFile<MemoryRow[]>(file), [newest, other, task, distinct])
+    assert.deepEqual(createMemoryStore().list(), store.list())
+  })
+
+  it('does not merge partial records with missing keys and values on load', () => {
+    const file = join(useTempHome(), 'memory.json')
+    const partial = [{ id: 'first' }, { id: 'second' }]
+    writeFileSync(file, JSON.stringify(partial))
+    createMemoryStore()
+    assert.deepEqual(readJsonFile(file), partial)
   })
 
   it('adds nothing when text has no memory markers', () => {

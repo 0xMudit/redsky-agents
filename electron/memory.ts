@@ -44,24 +44,51 @@ export function extractMemoryLines(text: string): Array<{ key: string; value: st
   return out
 }
 
+function factKey(row: Pick<MemoryRow, 'botId' | 'sourceTaskId' | 'key' | 'value'>): string {
+  return JSON.stringify([row.botId, row.sourceTaskId, row.key, row.value])
+}
+
+function consolidateFacts(rows: MemoryRow[]): MemoryRow[] {
+  if (!Array.isArray(rows)) return rows
+  // Match list()'s recency order, including the later insertion on a timestamp tie.
+  const newest = new Map<string, MemoryRow>()
+  for (const row of rows) {
+    // Never rewrite a file of incomplete records as if their missing facts were equal.
+    if (typeof row?.key !== 'string' || typeof row.value !== 'string' || !Number.isFinite(row.updatedAt)) return rows
+    const sig = factKey(row)
+    const prior = newest.get(sig)
+    if (!prior || prior.updatedAt <= row.updatedAt) newest.set(sig, row)
+  }
+  return newest.size === rows.length ? rows : rows.filter((row) => newest.get(factKey(row)) === row)
+}
+
 export function createMemoryStore(): MemoryStore {
   const db = new JsonStore<MemoryRow[]>(path.join(userDataDir(), 'memory.json'), [])
-  let rows = db.read()
+  const saved = db.read()
+  let rows = consolidateFacts(saved)
   const persist = () => db.write(rows)
+  if (rows !== saved) persist()
+
+  const save = (key: string, value: string, botId?: string, existing?: MemoryRow): MemoryRow => {
+    const now = Date.now()
+    const row: MemoryRow = {
+      id: existing?.id ?? newId('mem'),
+      key,
+      value,
+      botId,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    }
+    if (existing) rows.splice(rows.indexOf(existing), 1)
+    rows.push(row)
+    persist()
+    return row
+  }
+
   return {
     add(key, value, botId) {
-      const now = Date.now()
-      const row: MemoryRow = {
-        id: newId('mem'),
-        key,
-        value,
-        botId,
-        createdAt: now,
-        updatedAt: now,
-      }
-      rows.push(row)
-      persist()
-      return row
+      const matches = rows.filter((row) => row.botId === botId && row.sourceTaskId === undefined && row.key === key)
+      return save(key, value, botId, matches.find((row) => row.value === value) ?? matches.at(-1))
     },
     list: (botId) =>
       rows
@@ -87,11 +114,14 @@ export function createMemoryStore(): MemoryStore {
         .map((x) => x.r)
     },
     harvestFromText(text, botId) {
-      const added: MemoryRow[] = []
-      for (const line of extractMemoryLines(text)) {
-        added.push(this.add(line.key, line.value, botId))
-      }
-      return added
+      const lines = extractMemoryLines(text)
+      if (!lines.length) return []
+      // Generated keys are only 48 characters long. Distinct facts can share
+      // that prefix. The caller publishes each returned row to the shared layer.
+      const known = new Set(rows.map(factKey))
+      return lines
+        .filter((line) => !known.has(factKey({ ...line, botId })))
+        .map((line) => save(line.key, line.value, botId))
     },
     remove(id) {
       rows = rows.filter((r) => r.id !== id)
